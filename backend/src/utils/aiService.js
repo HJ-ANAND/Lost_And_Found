@@ -1,9 +1,8 @@
 const axios = require("axios");
 
-const API_KEY = process.env.GEMINI_API_KEY;
-const MODEL_URL = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${API_KEY}`;
-
 const generateEnhancedContent = async (rawDescription, type) => {
+  const apiKey = process.env.GEMINI_API_KEY;
+  const modelUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
   try {
     const prompt = `
       You are an AI assistant for a Lost and Found application.
@@ -28,7 +27,7 @@ const generateEnhancedContent = async (rawDescription, type) => {
       Do not include any markdown formatting like \`\`\`json. Just the raw JSON object.
     `;
 
-    const response = await axios.post(MODEL_URL, {
+    const response = await axios.post(modelUrl, {
       contents: [{ parts: [{ text: prompt }] }],
     });
 
