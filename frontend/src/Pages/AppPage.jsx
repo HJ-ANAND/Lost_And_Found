@@ -5,6 +5,8 @@ import axios from "axios";
 import ChatWindow from "../component/ChatWindow";
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || "http://localhost:3000/api";
+const SOCKET_URL = import.meta.env.VITE_SOCKET_URL || "http://localhost:3000";
+
 
 function AppPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -160,11 +162,10 @@ function AppPage() {
             <div className="relative">
               <button
                 onClick={() => setShowNotifications(!showNotifications)}
-                className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-all border ${
-                  notifications.some(n => !n.isRead)
+                className={`w-14 h-14 rounded-2xl flex items-center justify-center transition-all border ${notifications.some(n => !n.isRead)
                     ? "bg-[#5cb9a5]/10 border-[#5cb9a5]/20 text-[#5cb9a5]"
                     : "bg-white/60 border-white/50 text-slate-400"
-                }`}
+                  }`}
               >
                 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
@@ -192,9 +193,8 @@ function AppPage() {
                         <div
                           key={notif._id}
                           onClick={() => handleMarkRead(notif._id)}
-                          className={`p-5 border-b border-slate-50 last:border-0 cursor-pointer transition-colors ${
-                            notif.isRead ? "opacity-60" : "bg-[#5cb9a5]/5"
-                          }`}
+                          className={`p-5 border-b border-slate-50 last:border-0 cursor-pointer transition-colors ${notif.isRead ? "opacity-60" : "bg-[#5cb9a5]/5"
+                            }`}
                         >
                           <p className="text-sm font-bold text-slate-700 leading-snug">{notif.message}</p>
                           <span className="text-[10px] font-black text-slate-400 uppercase mt-2 block tracking-widest">{new Date(notif.createdAt).toLocaleString()}</span>
@@ -209,7 +209,7 @@ function AppPage() {
             {isSyncing && (
               <div className="flex items-center gap-3 bg-[#5cb9a5]/10 text-[#2d5c53] px-6 py-3 rounded-2xl font-bold animate-pulse border border-[#5cb9a5]/20 shadow-lg shadow-[#5cb9a5]/10">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="animate-bounce">
-                  <path d="M17.5 19c.7 0 1.3-.2 1.8-.7s.7-1.1.7-1.8c0-.6-.2-1.2-.6-1.7-.4-.5-1-.8-1.7-.9-.1-1.4-.7-2.6-1.7-3.4-1-.8-2.2-1.2-3.5-1.2-1.6 0-3.1.7-4.2 2-1.1 1.3-1.4 3-1 4.5-.8.1-1.5.5-2 1.1-.5.6-.8 1.4-.8 2.2 0 .8.3 1.6.9 2.1.6.6 1.3.9 2.1.9h10z"/>
+                  <path d="M17.5 19c.7 0 1.3-.2 1.8-.7s.7-1.1.7-1.8c0-.6-.2-1.2-.6-1.7-.4-.5-1-.8-1.7-.9-.1-1.4-.7-2.6-1.7-3.4-1-.8-2.2-1.2-3.5-1.2-1.6 0-3.1.7-4.2 2-1.1 1.3-1.4 3-1 4.5-.8.1-1.5.5-2 1.1-.5.6-.8 1.4-.8 2.2 0 .8.3 1.6.9 2.1.6.6 1.3.9 2.1.9h10z" />
                 </svg>
                 Cloud Syncing...
               </div>
@@ -223,7 +223,7 @@ function AppPage() {
           {/* Lost Item Card */}
           <div onClick={() => setFormType('lost')} className="cursor-pointer group relative bg-white/60 backdrop-blur-md border border-white/50 p-10 rounded-[2.5rem] shadow-xl shadow-slate-200/20 hover:-translate-y-2 transition-all duration-300">
             <div className="w-16 h-16 rounded-2xl bg-[#0B1528] flex items-center justify-center shrink-0 shadow-lg shadow-[#0B1528]/20 group-hover:bg-[#152342] transition-colors mb-6">
-              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5"><path d="M20 6L9 17l-5-5"/></svg>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5"><path d="M20 6L9 17l-5-5" /></svg>
             </div>
             <h3 className="text-2xl font-black text-[#0B1528] mb-3">Report a Lost Item</h3>
             <p className="text-slate-500 text-[16px] leading-relaxed font-bold">
@@ -233,13 +233,13 @@ function AppPage() {
 
           {/* Found Item Card */}
           <div onClick={() => setFormType('found')} className="cursor-pointer group relative bg-[#5cb9a5] border border-[#4ea693] p-10 rounded-[2.5rem] shadow-xl shadow-[#5cb9a5]/30 hover:-translate-y-2 transition-all duration-300">
-             <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center shrink-0 mb-6 transition-colors group-hover:bg-white/30">
-               <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
-             </div>
-             <h3 className="text-2xl font-black text-white mb-3">Submit a Found Item</h3>
-             <p className="text-white/90 text-[16px] leading-relaxed font-semibold">
-               Found someone's belongings? Log it here. Our AI will instantly try to connect it with people searching nearby.
-             </p>
+            <div className="w-16 h-16 rounded-2xl bg-white/20 backdrop-blur flex items-center justify-center shrink-0 mb-6 transition-colors group-hover:bg-white/30">
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
+            </div>
+            <h3 className="text-2xl font-black text-white mb-3">Submit a Found Item</h3>
+            <p className="text-white/90 text-[16px] leading-relaxed font-semibold">
+              Found someone's belongings? Log it here. Our AI will instantly try to connect it with people searching nearby.
+            </p>
           </div>
 
         </div>
@@ -276,18 +276,18 @@ function AppPage() {
                     className="group relative bg-white/80 backdrop-blur-md border-2 border-[#5cb9a5]/20 p-8 rounded-[2.5rem] shadow-xl shadow-[#5cb9a5]/5 hover:border-[#5cb9a5] transition-all duration-500 cursor-pointer"
                   >
                     <div className="absolute -top-4 -right-4 w-16 h-16 bg-[#5cb9a5] rounded-full flex flex-col items-center justify-center text-white shadow-lg shadow-[#5cb9a5]/30">
-                       <span className="text-xs font-black leading-none">{Math.round(match.score * 100)}%</span>
-                       <span className="text-[8px] font-bold uppercase tracking-tighter">Match</span>
+                      <span className="text-xs font-black leading-none">{Math.round(match.score * 100)}%</span>
+                      <span className="text-[8px] font-bold uppercase tracking-tighter">Match</span>
                     </div>
 
                     <div className="flex items-center gap-3 mb-6">
-                       <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400">
-                         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
-                       </div>
-                       <div className="flex flex-col">
-                         <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{otherItem.type} item Found</span>
-                         <span className="text-sm font-bold text-slate-700">{otherItem.location}</span>
-                       </div>
+                      <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" /><circle cx="12" cy="10" r="3" /></svg>
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">{otherItem.type} item Found</span>
+                        <span className="text-sm font-bold text-slate-700">{otherItem.location}</span>
+                      </div>
                     </div>
 
                     <h4 className="text-lg font-black text-[#0B1528] mb-3 leading-tight line-clamp-1">{otherItem.title}</h4>
@@ -314,9 +314,8 @@ function AppPage() {
                           </button>
                         </>
                       ) : (
-                        <div className={`w-full py-3 rounded-xl font-black text-sm text-center ${
-                          match.status === "accepted" ? "bg-green-50 text-green-600 border border-green-100 flex flex-col gap-2" : "bg-slate-50 text-slate-400"
-                        }`}>
+                        <div className={`w-full py-3 rounded-xl font-black text-sm text-center ${match.status === "accepted" ? "bg-green-50 text-green-600 border border-green-100 flex flex-col gap-2" : "bg-slate-50 text-slate-400"
+                          }`}>
                           {match.status === "accepted" ? (
                             <>
                               <span>🎉 MATCH CONFIRMED</span>
@@ -348,11 +347,11 @@ function AppPage() {
         {/* ── Activity / Reports ── */}
         {reports.length === 0 ? (
           <div className="bg-white/40 backdrop-blur-sm border border-white/50 rounded-[2.5rem] p-10 text-center shadow-sm">
-             <div className="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-6 text-slate-300">
-               <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /></svg>
-             </div>
-             <h4 className="text-xl font-bold text-slate-700 mb-2">No Active Reports</h4>
-             <p className="text-slate-500 font-medium">You haven't reported any lost or found items recently.</p>
+            <div className="w-20 h-20 bg-slate-100 rounded-full flex items-center justify-center mx-auto mb-6 text-slate-300">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M14.5 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7.5L14.5 2z" /><polyline points="14 2 14 8 20 8" /></svg>
+            </div>
+            <h4 className="text-xl font-bold text-slate-700 mb-2">No Active Reports</h4>
+            <p className="text-slate-500 font-medium">You haven't reported any lost or found items recently.</p>
           </div>
         ) : (
           <div className="space-y-6">
@@ -366,10 +365,10 @@ function AppPage() {
                 >
                   <div className={`absolute top-0 left-0 w-full h-1.5 ${report.type === 'lost' ? 'bg-[#0B1528]' : 'bg-[#5cb9a5]'}`}></div>
                   <div className="flex justify-between items-start mb-4">
-                     <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${report.type === 'lost' ? 'bg-slate-100 text-slate-600' : 'bg-[#5cb9a5]/10 text-[#5cb9a5]'}`}>
-                       {report.type} Item
-                     </span>
-                     <span className="text-xs font-semibold text-slate-400">{report.date}</span>
+                    <span className={`px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider ${report.type === 'lost' ? 'bg-slate-100 text-slate-600' : 'bg-[#5cb9a5]/10 text-[#5cb9a5]'}`}>
+                      {report.type} Item
+                    </span>
+                    <span className="text-xs font-semibold text-slate-400">{report.date}</span>
                   </div>
                   <h4 className="text-lg font-black text-[#0B1528] mb-2 leading-tight">{report.title}</h4>
                   <p className="text-sm text-slate-500 font-medium line-clamp-2 mb-4">{report.description}</p>
@@ -392,12 +391,12 @@ function AppPage() {
                   )}
                   {report.isSyncing && (
                     <div className="absolute bottom-3 right-5 flex items-center gap-1.5">
-                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5cb9a5" strokeWidth="3" className="animate-spin-slow">
-                         <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" />
-                       </svg>
-                       <span className="text-[10px] font-black text-[#5cb9a5] uppercase tracking-widest animate-pulse">
-                         Syncing...
-                       </span>
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#5cb9a5" strokeWidth="3" className="animate-spin-slow">
+                        <path d="M12 2v4m0 12v4M4.93 4.93l2.83 2.83m8.48 8.48l2.83 2.83M2 12h4m12 0h4M4.93 19.07l2.83-2.83m8.48-8.48l2.83-2.83" />
+                      </svg>
+                      <span className="text-[10px] font-black text-[#5cb9a5] uppercase tracking-widest animate-pulse">
+                        Syncing...
+                      </span>
                     </div>
                   )}
                 </div>
