@@ -2,7 +2,7 @@ const axios = require("axios");
 
 const generateEnhancedContent = async (rawDescription, type) => {
   const apiKey = process.env.GEMINI_API_KEY;
-  const modelUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
+  const modelUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-flash-latest:generateContent?key=${apiKey}`;
   try {
     const prompt = `
       You are an AI assistant for a Lost and Found application.
