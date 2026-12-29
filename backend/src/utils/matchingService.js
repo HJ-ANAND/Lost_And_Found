@@ -6,6 +6,37 @@ const { getUserEmail } = require("./clerkClient");
 const { sendMatchEmail } = require("./emailService");
 
 const MATCH_THRESHOLD = 0.7;
+const SCORE_WEIGHTS = {
+  category: 0.2,
+  text: 0.4,
+  color: 0.15,
+  location: 0.15,
+  brand: 0.1,
+};
+
+const normalize = (value) => (value || "").trim().toLowerCase();
+
+const normalizeItemText = (value) =>
+  normalize(value).replace(/\b(lost|found)\b/g, " ").replace(/\s+/g, " ").trim();
+
+const calculateTextSimilarity = (reportA, reportB) => {
+  const textsA = [reportA.title, reportA.description].map(normalizeItemText).filter(Boolean);
+  const textsB = [reportB.title, reportB.description].map(normalizeItemText).filter(Boolean);
+
+  if (!textsA.length || !textsB.length) return null;
+
+  let bestSimilarity = 0;
+  for (const textA of textsA) {
+    for (const textB of textsB) {
+      bestSimilarity = Math.max(
+        bestSimilarity,
+        stringSimilarity.compareTwoStrings(textA, textB)
+      );
+    }
+  }
+
+  return bestSimilarity;
+};
 
 /**
  * Calculates a match score between two items
@@ -14,44 +45,43 @@ const MATCH_THRESHOLD = 0.7;
  * @returns {Number} Score from 0 to 1
  */
 const calculateScore = (reportA, reportB) => {
-  let score = 0;
+  let weightedScore = 0;
+  let availableWeight = 0;
+  const addSignal = (similarity, weight) => {
+    weightedScore += similarity * weight;
+    availableWeight += weight;
+  };
 
-  // 1. Category (Must match exactly or heavily penalized)
-  if (reportA.extractedDetails?.category === reportB.extractedDetails?.category) {
-    score += 0.2;
-  } else {
-    return 0; // Category mismatch is a dealbreaker for MVP
+  const categoryA = normalize(reportA.extractedDetails?.category);
+  const categoryB = normalize(reportB.extractedDetails?.category);
+  if (categoryA && categoryB) {
+    addSignal(stringSimilarity.compareTwoStrings(categoryA, categoryB), SCORE_WEIGHTS.category);
   }
 
-  // 2. Text Similarity (Title & Description) - 40%
-  const textA = `${reportA.title} ${reportA.description}`.toLowerCase();
-  const textB = `${reportB.title} ${reportB.description}`.toLowerCase();
-  const textSim = stringSimilarity.compareTwoStrings(textA, textB);
-  score += textSim * 0.4;
+  const textSimilarity = calculateTextSimilarity(reportA, reportB);
+  if (textSimilarity !== null) {
+    addSignal(textSimilarity, SCORE_WEIGHTS.text);
+  }
 
-  // 3. Color Similarity - 15%
-  const colorA = (reportA.extractedDetails?.color || "").toLowerCase();
-  const colorB = (reportB.extractedDetails?.color || "").toLowerCase();
+  const colorA = normalize(reportA.extractedDetails?.color);
+  const colorB = normalize(reportB.extractedDetails?.color);
   if (colorA && colorB) {
-    const colorSim = stringSimilarity.compareTwoStrings(colorA, colorB);
-    score += colorSim * 0.15;
+    addSignal(stringSimilarity.compareTwoStrings(colorA, colorB), SCORE_WEIGHTS.color);
   }
 
-  // 4. Location similarity - 15%
-  const locA = reportA.location.toLowerCase();
-  const locB = reportB.location.toLowerCase();
-  const locSim = stringSimilarity.compareTwoStrings(locA, locB);
-  score += locSim * 0.15;
+  const locationA = normalize(reportA.location);
+  const locationB = normalize(reportB.location);
+  if (locationA && locationB) {
+    addSignal(stringSimilarity.compareTwoStrings(locationA, locationB), SCORE_WEIGHTS.location);
+  }
 
-  // 5. Brand similarity - 10%
-  const brandA = (reportA.extractedDetails?.brand || "").toLowerCase();
-  const brandB = (reportB.extractedDetails?.brand || "").toLowerCase();
+  const brandA = normalize(reportA.extractedDetails?.brand);
+  const brandB = normalize(reportB.extractedDetails?.brand);
   if (brandA && brandB) {
-    const brandSim = stringSimilarity.compareTwoStrings(brandA, brandB);
-    score += brandSim * 0.1;
+    addSignal(stringSimilarity.compareTwoStrings(brandA, brandB), SCORE_WEIGHTS.brand);
   }
 
-  return Math.min(score, 1); // Cap at 1.0
+  return availableWeight ? weightedScore / availableWeight : 0;
 };
 
 /**
@@ -64,7 +94,6 @@ const findMatches = async (newReport) => {
 
     const candidates = await ItemReport.find({
       type: targetType,
-      "extractedDetails.category": newReport.extractedDetails?.category,
       userId: { $ne: newReport.userId },
       status: "active",
     }).lean();
@@ -89,8 +118,20 @@ const findMatches = async (newReport) => {
 
         // 2. Ensure Notifications exist for both users for this match
         const usersToNotify = [
-          { userId: newReport.userId, itemTitle: newReport.title, isReporter: true },
-          { userId: candidate.userId, itemTitle: candidate.title, isReporter: false }
+          {
+            userId: newReport.userId,
+            itemTitle: newReport.title,
+            itemType: newReport.type,
+            matchedItemTitle: candidate.title,
+            isReporter: true,
+          },
+          {
+            userId: candidate.userId,
+            itemTitle: candidate.title,
+            itemType: candidate.type,
+            matchedItemTitle: newReport.title,
+            isReporter: false,
+          },
         ];
 
         for (const entry of usersToNotify) {
@@ -101,11 +142,13 @@ const findMatches = async (newReport) => {
           });
 
           if (!existingNotif) {
+            const message = entry.itemType === "lost"
+              ? `A found item reported by another user ("${entry.matchedItemTitle}") may match your lost item "${entry.itemTitle}". Review the potential match.`
+              : `Your found item "${entry.itemTitle}" may match a lost item reported by another user ("${entry.matchedItemTitle}"). Review the potential match.`;
+
             await Notification.create({
               userId: entry.userId,
-              message: entry.isReporter 
-                ? `A potential match was found for your ${newReport.type} item: ${entry.itemTitle}`
-                : `Your ${candidate.type} item "${entry.itemTitle}" might belong to someone!`,
+              message,
               type: "match_found",
               relatedId: match._id,
             });
@@ -147,4 +190,4 @@ const syncUserMatches = async (userId) => {
   }
 };
 
-module.exports = { findMatches, syncUserMatches };
+module.exports = { findMatches, syncUserMatches, calculateScore };

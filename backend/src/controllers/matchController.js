@@ -9,20 +9,25 @@ const getUserMatches = async (req, res) => {
   const { userId } = req.params;
 
   try {
-    // Find matches where either the lost item or found item belongs to the user
-    // We need to populate the items to check ownership
-    const matches = await Match.find()
+    const userItems = await ItemReport.find({ userId }).select("_id").lean();
+    const itemIds = userItems.map((item) => item._id);
+
+    if (itemIds.length === 0) {
+      return res.json([]);
+    }
+
+    const matches = await Match.find({
+      $or: [
+        { lostItemId: { $in: itemIds } },
+        { foundItemId: { $in: itemIds } },
+      ],
+    })
       .populate("lostItemId")
       .populate("foundItemId")
-      .sort({ createdAt: -1, score: -1 });
+      .sort({ createdAt: -1, score: -1 })
+      .lean();
 
-    const userMatches = matches.filter((match) => {
-      return (
-        match.lostItemId.userId === userId || match.foundItemId.userId === userId
-      );
-    });
-
-    res.json(userMatches);
+    res.json(matches.filter((match) => match.lostItemId && match.foundItemId));
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -40,15 +45,22 @@ const updateMatchStatus = async (req, res) => {
   }
 
   try {
-    const match = await Match.findByIdAndUpdate(
-      matchId,
-      { status },
-      { new: true }
-    ).populate("lostItemId").populate("foundItemId");
+    const match = await Match.findById(matchId)
+      .populate("lostItemId")
+      .populate("foundItemId");
 
     if (!match) {
       return res.status(404).json({ message: "Match not found" });
     }
+
+    if (!match.lostItemId || !match.foundItemId) {
+      return res
+        .status(404)
+        .json({ message: "The items for this match are no longer available" });
+    }
+
+    match.status = status;
+    await match.save();
 
     // If accepted, notify the FOUND user that the LOST user confirmed it
     if (status === "accepted") {

@@ -12,8 +12,9 @@ The notification system ensures that users are alerted whenever a potential matc
 ## How it Works
 
 1. **In-App Notifications:**
-   - When a match is triggered, the `notificationController` creates a Notification record in MongoDB.
-   - If the user is currently online (connected via WebSockets), `socket.io` emits a real-time event that updates their bell icon/notification feed instantly.
+   - When a match is triggered, the matching service creates a Notification record in MongoDB for both users.
+   - The dashboard initially loads notifications and refreshes them every 10 seconds while open, so a match created from another device appears without requiring a manual refresh.
+   - Match messages distinguish the recipient's lost item from their found item and identify the other user's report. Selecting a match notification marks it as read and takes the user to the related potential match on the dashboard.
 
 2. **Email Notifications (Nodemailer / n8n plans):**
    - For high-confidence matches, `emailService.js` (powered by Nodemailer) compiles an HTML email detailing the match and encouraging the user to log in and chat.

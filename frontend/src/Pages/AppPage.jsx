@@ -23,6 +23,8 @@ function AppPage() {
   const [matches, setMatches] = useState([]);
   const [notifications, setNotifications] = useState([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [highlightedMatchId, setHighlightedMatchId] = useState(null);
+  const [pendingMatchScrollId, setPendingMatchScrollId] = useState(null);
   const [reports, setReports] = useState(() => {
     const saved = localStorage.getItem('activeReports');
     return saved ? JSON.parse(saved) : [];
@@ -52,10 +54,99 @@ function AppPage() {
     }
   };
 
+  const handleNotificationClick = async (notification) => {
+    setShowNotifications(false);
+    await handleMarkRead(notification._id);
+
+    if (!notification.relatedId || !user) return;
+
+    const matchId = String(notification.relatedId);
+    let availableMatches = matches;
+    let match = availableMatches.find((entry) => String(entry._id) === matchId);
+
+    if (!match) {
+      try {
+        const response = await axios.get(`${API_BASE_URL}/matches/user/${user.id}`);
+        availableMatches = response.data;
+        setMatches(availableMatches);
+        match = availableMatches.find((entry) => String(entry._id) === matchId);
+      } catch (error) {
+        console.error("Failed to load the match from this notification:", error);
+        alert("Could not load this match. Please try refreshing the dashboard.");
+        return;
+      }
+    }
+
+    if (!match) {
+      alert("This match is no longer available. Refresh the dashboard to check for current matches.");
+      return;
+    }
+
+    setPendingMatchScrollId(matchId);
+  };
+
+  useEffect(() => {
+    if (!pendingMatchScrollId) return;
+
+    const matchElement = document.getElementById(`match-${pendingMatchScrollId}`);
+    if (!matchElement) return;
+
+    setHighlightedMatchId(pendingMatchScrollId);
+    matchElement.scrollIntoView({ behavior: "smooth", block: "center" });
+    setPendingMatchScrollId(null);
+  }, [matches, pendingMatchScrollId]);
+
+  useEffect(() => {
+    if (!highlightedMatchId) return;
+
+    const timeoutId = window.setTimeout(() => {
+      setHighlightedMatchId((current) =>
+        current === highlightedMatchId ? null : current
+      );
+    }, 2500);
+
+    return () => window.clearTimeout(timeoutId);
+  }, [highlightedMatchId]);
+
+  const getNotificationMessage = (notification) => {
+    if (notification.type !== "match_found") return notification.message;
+
+    const match = matches.find(
+      (entry) => String(entry._id) === String(notification.relatedId)
+    );
+    if (!match?.lostItemId || !match?.foundItemId) return notification.message;
+
+    if (match.lostItemId.userId === user?.id) {
+      return `A found item reported by another user ("${match.foundItemId.title}") may match your lost item "${match.lostItemId.title}". Review the potential match.`;
+    }
+
+    return `Your found item "${match.foundItemId.title}" may match a lost item reported by another user ("${match.lostItemId.title}"). Review the potential match.`;
+  };
+
   useEffect(() => {
     if (user) {
       fetchDashboardData();
     }
+  }, [user]);
+
+  useEffect(() => {
+    if (!user) return;
+
+    let isMounted = true;
+    const refreshNotifications = async () => {
+      try {
+        const response = await axios.get(`${API_BASE_URL}/notifications/${user.id}`);
+        if (isMounted) setNotifications(response.data);
+      } catch (error) {
+        console.error("Failed to refresh notifications:", error);
+      }
+    };
+
+    const intervalId = window.setInterval(refreshNotifications, 10000);
+    return () => {
+      isMounted = false;
+      window.clearInterval(intervalId);
+    };
   }, [user]);
 
   const handleAcceptMatch = async (matchId) => {
@@ -81,7 +172,13 @@ function AppPage() {
   const handleMarkRead = async (notifId) => {
     try {
       await axios.patch(`${API_BASE_URL}/notifications/${notifId}/read`);
-      setNotifications(notifications.map(n => n._id === notifId ? { ...n, isRead: true } : n));
+      setNotifications((current) =>
+        current.map((notification) =>
+          notification._id === notifId
+            ? { ...notification, isRead: true }
+            : notification
+        )
+      );
     } catch (e) {
       console.error("Failed to mark read:", e);
     }
@@ -192,11 +289,11 @@ function AppPage() {
                       notifications.map(notif => (
                         <div
                           key={notif._id}
-                          onClick={() => handleMarkRead(notif._id)}
+                          onClick={() => handleNotificationClick(notif)}
                           className={`p-5 border-b border-slate-50 last:border-0 cursor-pointer transition-colors ${notif.isRead ? "opacity-60" : "bg-[#5cb9a5]/5"
                             }`}
                         >
-                          <p className="text-sm font-bold text-slate-700 leading-snug">{notif.message}</p>
+                          <p className="text-sm font-bold text-slate-700 leading-snug">{getNotificationMessage(notif)}</p>
                           <span className="text-[10px] font-black text-slate-400 uppercase mt-2 block tracking-widest">{new Date(notif.createdAt).toLocaleString()}</span>
                         </div>
                       ))
@@ -272,8 +369,9 @@ function AppPage() {
                 return (
                   <div
                     key={match._id}
+                    id={`match-${match._id}`}
                     onClick={() => setViewItem({ ...otherItem, matchScore: match.score })}
-                    className="group relative bg-white/80 backdrop-blur-md border-2 border-[#5cb9a5]/20 p-8 rounded-[2.5rem] shadow-xl shadow-[#5cb9a5]/5 hover:border-[#5cb9a5] transition-all duration-500 cursor-pointer"
+                    className={`group relative bg-white/80 backdrop-blur-md border-2 p-8 rounded-[2.5rem] shadow-xl shadow-[#5cb9a5]/5 hover:border-[#5cb9a5] transition-all duration-500 cursor-pointer ${highlightedMatchId === String(match._id) ? "border-[#5cb9a5] ring-4 ring-[#5cb9a5]/30" : "border-[#5cb9a5]/20"}`}
                   >
                     <div className="absolute -top-4 -right-4 w-16 h-16 bg-[#5cb9a5] rounded-full flex flex-col items-center justify-center text-white shadow-lg shadow-[#5cb9a5]/30">
                       <span className="text-xs font-black leading-none">{Math.round(match.score * 100)}%</span>
@@ -300,14 +398,20 @@ function AppPage() {
                         <>
                           <button
                             id="accept-match-btn"
-                            onClick={() => handleAcceptMatch(match._id)}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleAcceptMatch(match._id);
+                            }}
                             className="flex-1 bg-[#5cb9a5] text-white py-3 rounded-xl font-black text-sm shadow-lg shadow-[#5cb9a5]/20 hover:-translate-y-1 transition-all"
                           >
                             This is mine!
                           </button>
                           <button
                             id="reject-match-btn"
-                            onClick={() => handleRejectMatch(match._id)}
+                            onClick={(event) => {
+                              event.stopPropagation();
+                              handleRejectMatch(match._id);
+                            }}
                             className="px-4 py-3 rounded-xl border-2 border-slate-100 text-slate-400 hover:bg-slate-50 transition-all"
                           >
                             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M18 6L6 18M6 6l12 12" /></svg>
